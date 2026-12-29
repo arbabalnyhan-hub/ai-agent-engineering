@@ -1,26 +1,66 @@
 # Project 01 — Tool-Calling AI Agent
 
-**Status:** Planned
+**Status:** Initial implementation scaffold; live model integration still requires runtime verification.
 
 ## Objective
 
-Build a Python agent that can choose from a bounded set of registered tools, construct validated arguments, request execution, and interpret tool results.
+Build a Python agent that selects from a bounded set of registered tools, submits structured arguments, executes only permitted operations, and returns tool results to the model.
 
-## Learning outcomes
+## Architecture
 
-- Define a tool contract with a name, description, and input schema.
-- Separate model decision-making from tool execution.
-- Validate arguments before invoking a tool.
-- Handle unknown tools, malformed arguments, timeouts, and tool errors.
-- Record tool calls for inspection and testing.
+User input → agent loop → Ollama model → proposed tool call → allow-list registry → argument validation → tool execution → tool result → model → final response.
 
-## Planned architecture
+The model proposes tool calls. The Python registry enforces the boundary: unknown tools, missing arguments, extra arguments, and invalid primitive types are rejected.
 
-User request → agent loop → model decision → tool registry → schema validation → tool executor → result → agent loop → final response.
+## Requirements
 
-The model must not gain arbitrary execution access. The initial implementation will use a small allow-listed set of deterministic local tools.
+- Python 3.11 or newer
+- Ollama installed and running locally
+- A tool-calling model available in Ollama (default: qwen3:4b)
 
-## Planned chapters
+## Setup (Windows PowerShell)
+
+From this directory:
+
+    python -m venv .venv
+    .venv\Scripts\Activate.ps1
+    python -m pip install --upgrade pip
+
+Set the local model settings if you want to override defaults:
+
+    $env:OLLAMA_HOST = "http://127.0.0.1:11434"
+    $env:OLLAMA_MODEL = "qwen3:4b"
+
+Pull a model that supports tool calling:
+
+    ollama pull qwen3:4b
+
+Run the agent:
+
+    $env:PYTHONPATH = "src"
+    python -m tool_agent.main
+
+Try: What is 19 plus 23? or What time is it in UTC?
+Exit with: exit
+
+## Run tests (no model required)
+
+    $env:PYTHONPATH = "src"
+    python -m unittest discover -s tests -v
+
+The tests use a fake model to validate the agent loop and registry without Ollama or network access.
+
+## Security boundary
+
+The initial agent exposes only two harmless tools: arithmetic addition and UTC time lookup. It does not provide shell, filesystem, browser, or arbitrary Python execution. Tool names and arguments are checked by the registry before handlers are called.
+
+## Current limitations
+
+- Argument validation supports the primitive JSON types used in this version; it is not a complete JSON Schema validator.
+- There is no persistent conversation history, authentication, approval UI, or production deployment layer yet.
+- The Ollama HTTP adapter and a real model must be exercised on a configured machine before claiming end-to-end model verification.
+
+## Chapter sequence
 
 1. Requirements and threat model
 2. Architecture and tool contracts
@@ -33,4 +73,4 @@ The model must not gain arbitrary execution access. The initial implementation w
 9. Logging, security, and limitations
 10. Reproducible end-to-end build
 
-Implementation and verification evidence will be added as the project is developed.
+Chapter 01: docs/01-requirements-and-threat-model.md
