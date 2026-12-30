@@ -18,26 +18,21 @@ class ClaudeClient:
         if not key:
             raise ValueError("ANTHROPIC_API_KEY is required.")
         self.client = anthropic.Anthropic(api_key=key)
-        self.model = model or os.getenv(
-            "ANTHROPIC_MODEL", "claude-sonnet-4-5"
-        )
+        self.model = model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5")
         self.max_tokens = max_tokens
 
     @staticmethod
     def _to_anthropic_tools(
         tools: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
-        converted = []
-        for item in tools:
-            function = item["function"]
-            converted.append(
-                {
-                    "name": function["name"],
-                    "description": function["description"],
-                    "input_schema": function["parameters"],
-                }
-            )
-        return converted
+        return [
+            {
+                "name": item["function"]["name"],
+                "description": item["function"]["description"],
+                "input_schema": item["function"]["parameters"],
+            }
+            for item in tools
+        ]
 
     def chat(
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
@@ -47,40 +42,65 @@ class ClaudeClient:
             for message in messages
             if message["role"] == "system"
         ]
-        conversation: list[dict[str, Any]] = []
-        pending_tool_results: list[dict[str, Any]] = []
 
+        # Convert the internal history while preserving the exact assistant
+        # tool_use blocks and their IDs required by Anthropic's tool_result API.
+        conversation: list[dict[str, Any]] = []
         for message in messages:
             role = message["role"]
+
             if role == "system":
                 continue
+
             if role == "user":
                 conversation.append(
                     {"role": "user", "content": message["content"]}
                 )
-            elif role == "assistant":
-                # Assistant messages are preserved as text. Tool calls from prior
-                # turns are represented by the following tool result messages.
-                content = message.get("content") or ""
-                if content:
-                    conversation.append(
-                        {"role": "assistant", "content": content}
-                    )
-            elif role == "tool":
-                pending_tool_results.append(
-                    {
-                        "type": "tool_result",
-                        "tool_use_id": message["tool_use_id"],
-                        "content": message["content"],
-                    }
-                )
+                continue
 
-        # The tool result blocks must be sent in a user message immediately
-        # after the assistant message containing the corresponding tool_use.
-        if pending_tool_results:
-            conversation.append(
-                {"role": "user", "content": pending_tool_results}
-            )
+            if role == "assistant":
+                assistant_content: list[dict[str, Any]] = []
+                text = message.get("content") or ""
+                if text:
+                    assistant_content.append({"type": "text", "text": text})
+
+                for call in message.get("tool_calls") or []:
+                    function = call.get("function", {})
+                    assistant_content.append(
+                        {
+                            "type": "tool_use",
+                            "id": call["id"],
+                            "name": function["name"],
+                            "input": function.get("arguments", {}),
+                        }
+                    )
+
+                if assistant_content:
+                    conversation.append(
+                        {"role": "assistant", "content": assistant_content}
+                    )
+                continue
+
+            if role == "tool":
+                # Tool result blocks for one assistant turn are combined below
+                # into one user message, as required by the Messages API.
+                result_block = {
+                    "type": "tool_result",
+                    "tool_use_id": message["tool_use_id"],
+                    "content": message["content"],
+                }
+                if (
+                    conversation
+                    and conversation[-1]["role"] == "user"
+                    and isinstance(conversation[-1]["content"], list)
+                    and conversation[-1]["content"]
+                    and conversation[-1]["content"][0].get("type") == "tool_result"
+                ):
+                    conversation[-1]["content"].append(result_block)
+                else:
+                    conversation.append(
+                        {"role": "user", "content": [result_block]}
+                    )
 
         response = self.client.messages.create(
             model=self.model,
