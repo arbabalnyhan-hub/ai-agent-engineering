@@ -39,11 +39,13 @@ class Agent:
 
         for _ in range(self.max_tool_rounds):
             response = self.model.chat(messages, self.registry.schemas())
-            messages.append(response)
             calls = response.get("tool_calls") or []
+            messages.append(response)
             if not calls:
                 return response.get("content", "") or ""
 
+            # The Claude adapter needs the exact assistant tool-use block IDs
+            # to return corresponding tool_result blocks on the next API call.
             for call in calls:
                 function = call.get("function", {})
                 name = function.get("name", "")
@@ -57,6 +59,7 @@ class Agent:
                 messages.append(
                     {
                         "role": "tool",
+                        "tool_use_id": call.get("id"),
                         "tool_name": name,
                         "content": json.dumps(payload, ensure_ascii=False),
                     }
