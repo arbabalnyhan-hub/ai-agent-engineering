@@ -4,10 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tool-calling-agent"
-version = "0.1.0"
-description = "A bounded, Python-first tool-calling AI agent."
+version = "0.2.0"
+description = "A bounded, provider-independent tool-calling agent with Claude integration."
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "anthropic>=0.49.0",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = [
+    "pytest>=8.0",
+]
