@@ -1,64 +1,80 @@
 # Project 01 — Tool-Calling AI Agent
 
-**Status:** Initial implementation scaffold; live model integration still requires runtime verification.
+**Status:** Claude adapter implemented in source; local tests and live API integration are not yet verified.
 
 ## Objective
 
-Build a Python agent that selects from a bounded set of registered tools, submits structured arguments, executes only permitted operations, and returns tool results to the model.
+Build a Python agent that selects from a bounded set of registered tools, submits structured arguments, executes only permitted operations, and returns tool results to Claude.
 
 ## Architecture
 
-User input → agent loop → Ollama model → proposed tool call → allow-list registry → argument validation → tool execution → tool result → model → final response.
+User input → provider-independent agent loop → Claude adapter → Anthropic Messages API → proposed tool use → local allow-list registry → argument validation → tool execution → tool result → Claude → final response.
 
-The model proposes tool calls. The Python registry enforces the boundary: unknown tools, missing arguments, extra arguments, and invalid primitive types are rejected.
+Claude proposes tool calls. The Python registry enforces the boundary: unknown tools, missing arguments, extra arguments, and invalid primitive types are rejected.
 
 ## Requirements
 
 - Python 3.11 or newer
-- Ollama installed and running locally
-- A tool-calling model available in Ollama (default: qwen3:4b)
+- An Anthropic API key with API access and sufficient account credit
+- Internet access to the Anthropic API
 
 ## Setup (Windows PowerShell)
 
-From this directory:
+Open PowerShell and change to this project directory:
 
-    python -m venv .venv
-    .venv\Scripts\Activate.ps1
+    cd F:\AI-Agent-Engineering\projects\01-tool-calling-agent
+
+Create and activate a virtual environment:
+
+    py -3.14 -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+
+Install the project and development tools:
+
     python -m pip install --upgrade pip
+    python -m pip install -e ".[dev]"
 
-Set the local model settings if you want to override defaults:
+Set your API key for the current PowerShell session:
 
-    $env:OLLAMA_HOST = "http://127.0.0.1:11434"
-    $env:OLLAMA_MODEL = "qwen3:4b"
+    $env:ANTHROPIC_API_KEY = "your-real-api-key"
 
-Pull a model that supports tool calling:
+Optionally select a model:
 
-    ollama pull qwen3:4b
+    $env:ANTHROPIC_MODEL = "claude-sonnet-4-5"
+
+Do not commit your API key or put it in source code. The example environment file is a template only; the application reads the environment variables directly.
 
 Run the agent:
 
-    $env:PYTHONPATH = "src"
     python -m tool_agent.main
 
-Try: What is 19 plus 23? or What time is it in UTC?
-Exit with: exit
+Try:
 
-## Run tests (no model required)
+    What is 19 plus 23?
 
-    $env:PYTHONPATH = "src"
-    python -m unittest discover -s tests -v
+Exit with:
 
-The tests use a fake model to validate the agent loop and registry without Ollama or network access.
+    exit
+
+## Run tests (no API call required)
+
+    python -m pytest -q
+
+The tests use a fake model and mocked Anthropic client. They do not require an API key and do not incur API charges.
 
 ## Security boundary
 
-The initial agent exposes only two harmless tools: arithmetic addition and UTC time lookup. It does not provide shell, filesystem, browser, or arbitrary Python execution. Tool names and arguments are checked by the registry before handlers are called.
+The initial agent exposes only two low-risk tools: arithmetic addition and UTC time lookup. It does not provide shell, filesystem, browser, or arbitrary Python execution. Tool names and arguments are checked by the local registry before handlers are called.
+
+Treat tool descriptions and model outputs as untrusted. The local registry, not Claude, decides which functions can execute.
 
 ## Current limitations
 
-- Argument validation supports the primitive JSON types used in this version; it is not a complete JSON Schema validator.
-- There is no persistent conversation history, authentication, approval UI, or production deployment layer yet.
-- The Ollama HTTP adapter and a real model must be exercised on a configured machine before claiming end-to-end model verification.
+- Primitive argument checks are not a complete JSON Schema validator.
+- Conversation state is in-memory and limited to one run.
+- There is no authentication, approval UI, rate limiter, persistent audit log, or production deployment layer.
+- The live Claude API path has not yet been verified in this repository environment.
+- API use may incur charges under the user's Anthropic account.
 
 ## Chapter sequence
 
@@ -67,7 +83,7 @@ The initial agent exposes only two harmless tools: arithmetic addition and UTC t
 3. Python environment and project structure
 4. Tool registry implementation
 5. Argument validation and execution
-6. Model integration and agent loop
+6. Claude integration and agent loop
 7. Error handling and execution limits
 8. Tests and evaluation
 9. Logging, security, and limitations
