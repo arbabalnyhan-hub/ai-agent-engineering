@@ -1,15 +1,21 @@
-"""Agent loop that validates every proposed tool call before execution."""
+"""Provider-independent agent loop for bounded tool execution."""
 import json
 from typing import Any, Protocol
+
 from .registry import ToolError, ToolRegistry
 
+
 class ChatModel(Protocol):
-    def chat(self, messages: list[dict[str, Any]],
-             tools: list[dict[str, Any]]) -> dict[str, Any]: ...
+    def chat(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Return an assistant message in the internal tool-call format."""
+
 
 class Agent:
-    def __init__(self, model: ChatModel, registry: ToolRegistry,
-                 max_tool_rounds: int = 4) -> None:
+    def __init__(
+        self, model: ChatModel, registry: ToolRegistry, max_tool_rounds: int = 4
+    ) -> None:
         if max_tool_rounds < 1:
             raise ValueError("max_tool_rounds must be at least 1.")
         self.model = model
@@ -19,18 +25,25 @@ class Agent:
     def run(self, user_message: str) -> str:
         if not user_message.strip():
             raise ValueError("The user message cannot be empty.")
+
         messages: list[dict[str, Any]] = [
-            {"role": "system", "content":
-             "You are a careful assistant. Use available tools when needed. "
-             "Never claim a tool ran unless you receive its result."},
-            {"role": "user", "content": user_message}
+            {
+                "role": "system",
+                "content": (
+                    "You are a careful assistant. Use available tools when needed. "
+                    "Never claim a tool ran unless you receive its result."
+                ),
+            },
+            {"role": "user", "content": user_message},
         ]
+
         for _ in range(self.max_tool_rounds):
             response = self.model.chat(messages, self.registry.schemas())
             messages.append(response)
             calls = response.get("tool_calls") or []
             if not calls:
-                return response.get("content", "")
+                return response.get("content", "") or ""
+
             for call in calls:
                 function = call.get("function", {})
                 name = function.get("name", "")
@@ -40,11 +53,15 @@ class Agent:
                     payload = {"ok": True, "result": result}
                 except ToolError as exc:
                     payload = {"ok": False, "error": str(exc)}
-                messages.append({
-                    "role": "tool",
-                    "tool_name": name,
-                    "content": json.dumps(payload, ensure_ascii=False)
-                })
+
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_name": name,
+                        "content": json.dumps(payload, ensure_ascii=False),
+                    }
+                )
+
         raise RuntimeError(
             f"Agent reached maximum tool rounds ({self.max_tool_rounds})."
         )
