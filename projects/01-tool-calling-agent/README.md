@@ -76,12 +76,22 @@ The agent retains prior user and assistant messages in memory while the process 
 
 ### Persistent memory
 
-Persistent memory is the next development milestone. It is not implemented yet. The planned SQLite-backed component will be documented separately after implementation and tests are complete. No persistent-memory capability should be assumed until then.
+A local SQLite-backed memory store is now integrated into the CLI. The agent has four allow-listed memory tools:
+
+- `remember_information`: save information only after an explicit user request.
+- `search_memories`: retrieve saved information when relevant.
+- `update_memory`: change a saved record after an explicit request.
+- `forget_memory`: delete a saved record after an explicit request.
+
+The database defaults to `.data/memories.sqlite3` inside this project directory. Set `TOOL_AGENT_MEMORY_DB` to choose another location. The `.data/` directory and SQLite database files are ignored by Git and should not be committed.
+
+This is local persistence, not encrypted storage. Do not save passwords, API keys, access tokens, or other credentials. The agent's system instructions require explicit user intent for saving, updating, and deleting memories. Session history and persistent memory are separate features.
 
 ## Current limitations
 
 - Primitive argument checks are not a complete JSON Schema validator.
-- Session conversation history is not retained after process exit.
+- Session conversation history is not retained after process exit; explicitly saved SQLite memories do persist.
+- The SQLite database is stored locally but is not encrypted. Keep the database file protected by the operating-system account and do not store secrets in it.
 - There is no authentication, approval UI, rate limiter, persistent audit log, or production deployment layer.
 - Live API operation depends on a valid model ID, API key, network access, and available Anthropic account credit.
 - API use may incur charges under the user's Anthropic account.
@@ -96,8 +106,9 @@ Persistent memory is the next development milestone. It is not implemented yet. 
 6. Claude integration and agent loop
 7. Error handling and execution limits
 8. Session conversation memory
-9. Tests and evaluation
-10. Logging, security, and limitations
-11. Reproducible end-to-end build
+9. SQLite persistent memory
+10. Tests and evaluation
+11. Logging, security, and limitations
+12. Reproducible end-to-end build
 
 Chapter 01: `docs/01-requirements-and-threat-model.md`
