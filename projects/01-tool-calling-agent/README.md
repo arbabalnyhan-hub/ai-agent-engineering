@@ -1,6 +1,6 @@
 # Project 01 — Tool-Calling AI Agent
 
-**Status:** Claude adapter implemented in source; local tests and live API integration are not yet verified.
+**Status:** Automated CI tests pass on the development branch. Live API integration is being validated locally; production readiness has not been established.
 
 ## Objective
 
@@ -40,7 +40,7 @@ Set your API key for the current PowerShell session:
 
 Optionally select a model:
 
-    $env:ANTHROPIC_MODEL = "claude-sonnet-4-5"
+    $env:ANTHROPIC_MODEL = "claude-sonnet-5-6"
 
 Do not commit your API key or put it in source code. The example environment file is a template only; the application reads the environment variables directly.
 
@@ -73,7 +73,7 @@ Treat tool descriptions and model outputs as untrusted. The local registry, not 
 - Primitive argument checks are not a complete JSON Schema validator.
 - Conversation state is in-memory and limited to one run.
 - There is no authentication, approval UI, rate limiter, persistent audit log, or production deployment layer.
-- The live Claude API path has not yet been verified in this repository environment.
+- The live Claude API path requires a successful end-to-end run with an active model ID and valid account billing.
 - API use may incur charges under the user's Anthropic account.
 
 ## Chapter sequence
