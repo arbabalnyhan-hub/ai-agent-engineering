@@ -155,6 +155,35 @@ class AgentTests(unittest.TestCase):
         self.assertIn('"ok": false', tool_messages[0]["content"])
         self.assertIn("not allow-listed", tool_messages[0]["content"])
 
+    def test_emits_tool_execution_event(self):
+        events = []
+        model = FakeModel(
+            [
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": "toolu_event",
+                            "function": {
+                                "name": "add",
+                                "arguments": {"a": 10, "b": 7},
+                            },
+                        }
+                    ],
+                },
+                {"role": "assistant", "content": "The result is 17."},
+            ]
+        )
+        agent = Agent(
+            model,
+            self.registry,
+            on_tool_result=lambda name, payload: events.append((name, payload)),
+        )
+
+        self.assertEqual(agent.run("Add 10 and 7."), "The result is 17.")
+        self.assertEqual(events, [("add", {"ok": True, "result": 17})])
+
     def test_rejects_empty_user_message(self):
         agent = Agent(FakeModel([]), self.registry)
         with self.assertRaises(ValueError):
