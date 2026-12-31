@@ -2,9 +2,10 @@
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 
 class MemoryStore:
@@ -22,13 +23,19 @@ class MemoryStore:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        """Open a connection and always close it after the transaction."""
         connection = sqlite3.connect(self.database_path, timeout=10)
         connection.row_factory = sqlite3.Row
-        return connection
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS memories (
@@ -68,7 +75,7 @@ class MemoryStore:
         ):
             raise ValueError("Tags must be a list of non-empty strings.")
         now = self._now()
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 "INSERT INTO memories(content, tags, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?)",
@@ -85,7 +92,7 @@ class MemoryStore:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
             raise ValueError("Search limit must be an integer between 1 and 20.")
         pattern = f"%{query.strip()}%"
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 """
                 SELECT * FROM memories
@@ -102,7 +109,7 @@ class MemoryStore:
             raise ValueError("Memory ID must be a positive integer.")
         if not isinstance(content, str) or not content.strip():
             raise ValueError("Updated memory content must be a non-empty string.")
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 "UPDATE memories SET content = ?, updated_at = ? WHERE id = ?",
                 (content.strip(), self._now(), memory_id),
@@ -117,8 +124,9 @@ class MemoryStore:
     def forget(self, memory_id: int) -> bool:
         if isinstance(memory_id, bool) or not isinstance(memory_id, int) or memory_id < 1:
             raise ValueError("Memory ID must be a positive integer.")
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 "DELETE FROM memories WHERE id = ?", (memory_id,)
             )
-        return cursor.rowcount == 1
+            deleted = cursor.rowcount == 1
+        return deleted
