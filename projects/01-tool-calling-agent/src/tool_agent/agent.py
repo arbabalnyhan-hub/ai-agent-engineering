@@ -14,12 +14,18 @@ class ChatModel(Protocol):
 
 class Agent:
     def __init__(
-        self,\n        model: ChatModel,\n        registry: ToolRegistry,\n        max_tool_rounds: int = 4,\n        on_tool_result: Callable[[str, dict[str, Any]], None] | None = None,\n    ) -> None:
+        self,
+        model: ChatModel,
+        registry: ToolRegistry,
+        max_tool_rounds: int = 4,
+        on_tool_result: Callable[[str, dict[str, Any]], None] | None = None,
+    ) -> None:
         if max_tool_rounds < 1:
             raise ValueError("max_tool_rounds must be at least 1.")
         self.model = model
         self.registry = registry
-        self.max_tool_rounds = max_tool_rounds\n        self.on_tool_result = on_tool_result
+        self.max_tool_rounds = max_tool_rounds
+        self.on_tool_result = on_tool_result
 
     def run(self, user_message: str) -> str:
         if not user_message.strip():
@@ -54,6 +60,9 @@ class Agent:
                     payload = {"ok": True, "result": result}
                 except ToolError as exc:
                     payload = {"ok": False, "error": str(exc)}
+
+                if self.on_tool_result is not None:
+                    self.on_tool_result(name, payload)
 
                 messages.append(
                     {
