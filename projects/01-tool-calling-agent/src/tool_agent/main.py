@@ -7,9 +7,9 @@ from .tools import build_registry
 def display_tool_result(name: str, payload: dict) -> None:
     """Print a concise, observable record of local tool execution."""
     if payload.get("ok"):
-        print(f"\\n[TOOL EXECUTED] {name} -> {payload.get('result')}")
+        print(f"\n[TOOL EXECUTED] {name} -> {payload.get('result')}")
     else:
-        print(f"\\n[TOOL FAILED] {name} -> {payload.get('error')}")
+        print(f"\n[TOOL FAILED] {name} -> {payload.get('error')}")
 
 
 def main() -> None:
@@ -18,16 +18,16 @@ def main() -> None:
     print(f"Tool-calling agent ready (model: {model.model}). Type 'exit' to quit.")
     while True:
         try:
-            prompt = input("\\nYou: ").strip()
+            prompt = input("\nYou: ").strip()
             if prompt.lower() in {"exit", "quit"}:
                 break
             if prompt:
-                print("\\nAgent:", agent.run(prompt))
+                print("\nAgent:", agent.run(prompt))
         except (KeyboardInterrupt, EOFError):
-            print("\\nGoodbye.")
+            print("\nGoodbye.")
             break
         except Exception as exc:
-            print(f"\\nError: {exc}")
+            print(f"\nError: {exc}")
 
 
 if __name__ == "__main__":
