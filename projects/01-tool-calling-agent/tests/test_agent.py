@@ -8,9 +8,11 @@ class FakeModel:
     def __init__(self, responses):
         self.responses = iter(responses)
         self.calls = 0
+        self.received_messages = []
 
     def chat(self, messages, tools):
         self.calls += 1
+        self.received_messages.append(messages)
         return next(self.responses)
 
 
@@ -30,6 +32,21 @@ class AgentTests(unittest.TestCase):
                     "required": ["a", "b"],
                 },
                 handler=lambda a, b: a + b,
+            )
+        )
+        self.registry.register(
+            Tool(
+                name="multiply",
+                description="Multiply two numbers.",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "a": {"type": "number"},
+                        "b": {"type": "number"},
+                    },
+                    "required": ["a", "b"],
+                },
+                handler=lambda a, b: a * b,
             )
         )
 
@@ -55,6 +72,83 @@ class AgentTests(unittest.TestCase):
         agent = Agent(model, self.registry)
         self.assertEqual(agent.run("What is 4 + 5?"), "The result is 9.")
         self.assertEqual(model.calls, 2)
+
+    def test_executes_multiple_tools_in_one_model_turn(self):
+        model = FakeModel(
+            [
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": "toolu_add",
+                            "function": {
+                                "name": "add",
+                                "arguments": {"a": 4, "b": 5},
+                            },
+                        },
+                        {
+                            "id": "toolu_multiply",
+                            "function": {
+                                "name": "multiply",
+                                "arguments": {"a": 4, "b": 5},
+                            },
+                        },
+                    ],
+                },
+                {
+                    "role": "assistant",
+                    "content": "Addition is 9 and multiplication is 20.",
+                },
+            ]
+        )
+
+        answer = Agent(model, self.registry).run(
+            "Add 4 and 5, and multiply 4 by 5."
+        )
+
+        self.assertEqual(answer, "Addition is 9 and multiplication is 20.")
+        tool_messages = [
+            message
+            for message in model.received_messages[1]
+            if message.get("role") == "tool"
+        ]
+        self.assertEqual(
+            [message["tool_use_id"] for message in tool_messages],
+            ["toolu_add", "toolu_multiply"],
+        )
+        self.assertIn('"result": 9', tool_messages[0]["content"])
+        self.assertIn('"result": 20', tool_messages[1]["content"])
+
+    def test_returns_tool_failure_to_model_without_crashing_loop(self):
+        model = FakeModel(
+            [
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": "toolu_unknown",
+                            "function": {
+                                "name": "not_registered",
+                                "arguments": {},
+                            },
+                        }
+                    ],
+                },
+                {
+                    "role": "assistant",
+                    "content": "That tool is not available.",
+                },
+            ]
+        )
+
+        answer = Agent(model, self.registry).run("Use the unavailable tool.")
+
+        self.assertEqual(answer, "That tool is not available.")
+        tool_message = model.received_messages[1][-1]
+        self.assertIn('"ok": false', tool_message["content"])
+        self.assertIn("not allow-listed", tool_message["content"])
 
     def test_rejects_empty_user_message(self):
         agent = Agent(FakeModel([]), self.registry)
