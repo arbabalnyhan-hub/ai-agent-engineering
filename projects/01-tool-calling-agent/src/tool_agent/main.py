@@ -1,6 +1,7 @@
 """Command-line entry point for the Claude-powered tool-calling agent."""
 from .agent import Agent
 from .claude_client import ClaudeClient
+from .memory import MemoryStore
 from .tools import build_registry
 
 
@@ -14,8 +15,14 @@ def display_tool_result(name: str, payload: dict) -> None:
 
 def main() -> None:
     model = ClaudeClient()
-    agent = Agent(model, build_registry(), on_tool_result=display_tool_result)
+    memory_store = MemoryStore()
+    agent = Agent(
+        model,
+        build_registry(memory_store),
+        on_tool_result=display_tool_result,
+    )
     print(f"Tool-calling agent ready (model: {model.model}). Type 'exit' to quit.")
+    print(f"Local memory database: {memory_store.database_path}")
     while True:
         try:
             prompt = input("\nYou: ").strip()
