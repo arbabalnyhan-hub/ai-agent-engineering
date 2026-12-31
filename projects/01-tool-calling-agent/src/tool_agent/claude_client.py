@@ -18,7 +18,7 @@ class ClaudeClient:
         if not key:
             raise ValueError("ANTHROPIC_API_KEY is required.")
         self.client = anthropic.Anthropic(api_key=key)
-        self.model = model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+        self.model = model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-6")
         self.max_tokens = max_tokens
 
     @staticmethod
