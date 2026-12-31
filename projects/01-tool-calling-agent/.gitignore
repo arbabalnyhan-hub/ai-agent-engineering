@@ -5,6 +5,10 @@ __pycache__/
 .env
 .env.*
 !.env.example
+.data/
+*.sqlite3
+*.sqlite
+*.db
 dist/
 build/
 *.egg-info/
