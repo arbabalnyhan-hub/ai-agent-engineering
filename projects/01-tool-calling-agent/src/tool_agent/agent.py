@@ -35,7 +35,13 @@ class Agent:
                 "role": "system",
                 "content": (
                     "You are a careful assistant. Use available tools when needed. "
-                    "Never claim a tool ran unless you receive its result."
+                    "Never claim a tool ran unless you receive its result. "
+                    "Persistent memory policy: save information only when the user "
+                    "explicitly asks you to remember or save it. Never store passwords, "
+                    "API keys, authentication tokens, or other credentials. Search saved "
+                    "memories when they are clearly relevant to the user's request. "
+                    "Update or delete a saved memory only when the user explicitly asks. "
+                    "When saving, updating, or deleting, report the tool's actual result."
                 ),
             }
         ]
@@ -62,7 +68,6 @@ class Agent:
             raise ValueError("The user message cannot be empty.")
 
         self._messages.append({"role": "user", "content": user_message})
-        # Enforce the history bound before sending this turn to the model.
         self._trim_history()
 
         for _ in range(self.max_tool_rounds):
@@ -74,8 +79,6 @@ class Agent:
                 self._trim_history()
                 return answer
 
-            # Preserve each tool-use ID so the provider adapter can return
-            # the matching tool_result block to the model.
             for call in calls:
                 function = call.get("function", {})
                 name = function.get("name", "")
@@ -84,6 +87,8 @@ class Agent:
                     result = self.registry.execute(name, arguments)
                     payload = {"ok": True, "result": result}
                 except ToolError as exc:
+                    payload = {"ok": False, "error": str(exc)}
+                except (ValueError, KeyError) as exc:
                     payload = {"ok": False, "error": str(exc)}
 
                 if self.on_tool_result is not None:
