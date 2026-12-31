@@ -1,4 +1,4 @@
-"""Provider-independent agent loop for bounded tool execution."""
+"""Provider-independent agent loop with bounded session conversation memory."""
 import json
 from typing import Any, Callable, Protocol
 
@@ -19,38 +19,61 @@ class Agent:
         registry: ToolRegistry,
         max_tool_rounds: int = 4,
         on_tool_result: Callable[[str, dict[str, Any]], None] | None = None,
+        max_history_turns: int = 10,
     ) -> None:
         if max_tool_rounds < 1:
             raise ValueError("max_tool_rounds must be at least 1.")
+        if max_history_turns < 1:
+            raise ValueError("max_history_turns must be at least 1.")
         self.model = model
         self.registry = registry
         self.max_tool_rounds = max_tool_rounds
         self.on_tool_result = on_tool_result
-
-    def run(self, user_message: str) -> str:
-        if not user_message.strip():
-            raise ValueError("The user message cannot be empty.")
-
-        messages: list[dict[str, Any]] = [
+        self.max_history_turns = max_history_turns
+        self._messages: list[dict[str, Any]] = [
             {
                 "role": "system",
                 "content": (
                     "You are a careful assistant. Use available tools when needed. "
                     "Never claim a tool ran unless you receive its result."
                 ),
-            },
-            {"role": "user", "content": user_message},
+            }
         ]
 
-        for _ in range(self.max_tool_rounds):
-            response = self.model.chat(messages, self.registry.schemas())
-            calls = response.get("tool_calls") or []
-            messages.append(response)
-            if not calls:
-                return response.get("content", "") or ""
+    def reset_conversation(self) -> None:
+        """Clear this agent instance's session history."""
+        system_message = self._messages[0]
+        self._messages = [system_message]
 
-            # The Claude adapter needs the exact assistant tool-use block IDs
-            # to return corresponding tool_result blocks on the next API call.
+    def _trim_history(self) -> None:
+        """Keep the newest complete user turns, including their tool exchanges."""
+        user_turn_starts = [
+            index
+            for index, message in enumerate(self._messages)
+            if message.get("role") == "user" and isinstance(message.get("content"), str)
+        ]
+        if len(user_turn_starts) <= self.max_history_turns:
+            return
+        keep_from = user_turn_starts[-self.max_history_turns]
+        self._messages = [self._messages[0], *self._messages[keep_from:]]
+
+    def run(self, user_message: str) -> str:
+        if not user_message.strip():
+            raise ValueError("The user message cannot be empty.")
+
+        self._messages.append({"role": "user", "content": user_message})
+
+        for _ in range(self.max_tool_rounds):
+            response = self.model.chat(self._messages, self.registry.schemas())
+            calls = response.get("tool_calls") or []
+            self._messages.append(response)
+            if not calls:
+                answer = response.get("content", "") or ""
+                self._trim_history()
+                return answer
+
+            # Preserve each tool-use ID so the provider adapter can return
+            # the matching tool_result block to the model.
             for call in calls:
                 function = call.get("function", {})
                 name = function.get("name", "")
@@ -64,7 +87,7 @@ class Agent:
                 if self.on_tool_result is not None:
                     self.on_tool_result(name, payload)
 
-                messages.append(
+                self._messages.append(
                     {
                         "role": "tool",
                         "tool_use_id": call.get("id"),
