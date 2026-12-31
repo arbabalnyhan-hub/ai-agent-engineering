@@ -1,6 +1,6 @@
 # Project 01 — Tool-Calling AI Agent
 
-**Status:** Automated CI tests pass on the development branch. Live API integration is being validated locally; production readiness has not been established.
+**Development status:** The local automated test suite has passed 29 tests and 3 subtests, as reported from the developer workstation. The latest corrected CI run should be checked before merging. Live API use has been demonstrated locally; production readiness has not been established.
 
 ## Objective
 
@@ -10,7 +10,7 @@ Build a Python agent that selects from a bounded set of registered tools, submit
 
 User input → provider-independent agent loop → Claude adapter → Anthropic Messages API → proposed tool use → local allow-list registry → argument validation → tool execution → tool result → Claude → final response.
 
-Claude proposes tool calls. The Python registry enforces the boundary: unknown tools, missing arguments, extra arguments, and invalid primitive types are rejected.
+Claude proposes tool calls. The Python registry enforces the execution boundary: unknown tools, missing arguments, extra arguments, and invalid primitive types are rejected.
 
 ## Requirements
 
@@ -20,9 +20,9 @@ Claude proposes tool calls. The Python registry enforces the boundary: unknown t
 
 ## Setup (Windows PowerShell)
 
-Open PowerShell and change to this project directory:
+From the repository root, enter the project directory:
 
-    cd F:\AI-Agent-Engineering\projects\01-tool-calling-agent
+    cd E:\AI-Agent-Engineering\ai-agent-engineering\projects\01-tool-calling-agent
 
 Create and activate a virtual environment:
 
@@ -38,11 +38,11 @@ Set your API key for the current PowerShell session:
 
     $env:ANTHROPIC_API_KEY = "your-real-api-key"
 
-Optionally select a model:
+Optionally select the model:
 
     $env:ANTHROPIC_MODEL = "claude-sonnet-5-6"
 
-Do not commit your API key or put it in source code. The example environment file is a template only; the application reads the environment variables directly.
+Do not commit your API key or put it in source code. The application reads the environment variables directly.
 
 Run the agent:
 
@@ -60,23 +60,33 @@ Exit with:
 
     python -m pytest -q
 
-The tests use a fake model and mocked Anthropic client. They do not require an API key and do not incur API charges.
+The automated tests use a fake model and mocked Anthropic client. They do not require an API key and do not incur API charges.
 
 ## Security boundary
 
-The initial agent exposes five low-risk tools: addition, subtraction, multiplication, division, and UTC time lookup. It does not provide shell, filesystem, browser, or arbitrary Python execution. Tool names and arguments are checked by the local registry before handlers are called.
+The initial agent exposes a bounded set of low-risk tools: addition, subtraction, multiplication, division, and UTC time lookup. It does not provide shell, filesystem, browser, or arbitrary Python execution. Tool names and arguments are checked by the local registry before handlers are called.
 
 Treat tool descriptions and model outputs as untrusted. The local registry, not Claude, decides which functions can execute.
+
+## Conversation memory
+
+### Session memory
+
+The agent retains prior user and assistant messages in memory while the process is running. History is bounded by `max_history_turns` (default: 10) and can be cleared with `Agent.reset_conversation()`. Restarting the CLI clears this history. It is not durable storage.
+
+### Persistent memory
+
+Persistent memory is the next development milestone. It is not implemented yet. The planned SQLite-backed component will be documented separately after implementation and tests are complete. No persistent-memory capability should be assumed until then.
 
 ## Current limitations
 
 - Primitive argument checks are not a complete JSON Schema validator.
-- Conversation history is retained in memory across user turns within the same running session, with a configurable turn limit. It is cleared when the process exits or when reset_conversation() is called; no durable cross-session memory is implemented.
+- Session conversation history is not retained after process exit.
 - There is no authentication, approval UI, rate limiter, persistent audit log, or production deployment layer.
-- The live Claude API path requires a successful end-to-end run with an active model ID and valid account billing.
+- Live API operation depends on a valid model ID, API key, network access, and available Anthropic account credit.
 - API use may incur charges under the user's Anthropic account.
 
-## Session conversation memory\n\nThe agent retains prior user and assistant messages within the current process, so follow-up questions can use earlier context. History is bounded by max_history_turns (default: 10) and can be cleared programmatically with Agent.reset_conversation(). This is session memory only: restarting the CLI clears it. It does not write conversation content to disk.\n\n## Chapter sequence
+## Chapter sequence
 
 1. Requirements and threat model
 2. Architecture and tool contracts
@@ -85,8 +95,9 @@ Treat tool descriptions and model outputs as untrusted. The local registry, not 
 5. Argument validation and execution
 6. Claude integration and agent loop
 7. Error handling and execution limits
-8. Tests and evaluation
-9. Logging, security, and limitations
-10. Reproducible end-to-end build
+8. Session conversation memory
+9. Tests and evaluation
+10. Logging, security, and limitations
+11. Reproducible end-to-end build
 
-Chapter 01: docs/01-requirements-and-threat-model.md
+Chapter 01: `docs/01-requirements-and-threat-model.md`
