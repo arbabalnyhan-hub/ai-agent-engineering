@@ -64,7 +64,7 @@ The tests use a fake model and mocked Anthropic client. They do not require an A
 
 ## Security boundary
 
-The initial agent exposes only two low-risk tools: arithmetic addition and UTC time lookup. It does not provide shell, filesystem, browser, or arbitrary Python execution. Tool names and arguments are checked by the local registry before handlers are called.
+The initial agent exposes five low-risk tools: addition, subtraction, multiplication, division, and UTC time lookup. It does not provide shell, filesystem, browser, or arbitrary Python execution. Tool names and arguments are checked by the local registry before handlers are called.
 
 Treat tool descriptions and model outputs as untrusted. The local registry, not Claude, decides which functions can execute.
 
