@@ -146,9 +146,14 @@ class AgentTests(unittest.TestCase):
         answer = Agent(model, self.registry).run("Use the unavailable tool.")
 
         self.assertEqual(answer, "That tool is not available.")
-        tool_message = model.received_messages[1][-1]
-        self.assertIn('"ok": false', tool_message["content"])
-        self.assertIn("not allow-listed", tool_message["content"])
+        tool_messages = [
+            message
+            for message in model.received_messages[1]
+            if message.get("role") == "tool"
+        ]
+        self.assertEqual(len(tool_messages), 1)
+        self.assertIn('"ok": false', tool_messages[0]["content"])
+        self.assertIn("not allow-listed", tool_messages[0]["content"])
 
     def test_rejects_empty_user_message(self):
         agent = Agent(FakeModel([]), self.registry)
