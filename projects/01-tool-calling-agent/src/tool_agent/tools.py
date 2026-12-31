@@ -1,6 +1,7 @@
-"""Deterministic, low-risk tools exposed by the first agent."""
+"""Deterministic tools exposed by the first agent."""
 from datetime import datetime, timezone
 
+from .memory import MemoryStore
 from .registry import Tool, ToolRegistry
 
 
@@ -43,60 +44,103 @@ def _number_schema(description_a: str, description_b: str) -> dict:
     }
 
 
-def build_registry() -> ToolRegistry:
+def build_registry(memory_store: MemoryStore | None = None) -> ToolRegistry:
     registry = ToolRegistry()
     arithmetic_tools = [
-        (
-            "add_numbers",
-            "Add two numbers and return their sum.",
-            add_numbers,
-            "First number.",
-            "Second number.",
-        ),
-        (
-            "subtract_numbers",
-            "Subtract the second number from the first.",
-            subtract_numbers,
-            "Number to subtract from.",
-            "Number to subtract.",
-        ),
-        (
-            "multiply_numbers",
-            "Multiply two numbers and return their product.",
-            multiply_numbers,
-            "First factor.",
-            "Second factor.",
-        ),
-        (
-            "divide_numbers",
-            "Divide the first number by the second. Division by zero is rejected.",
-            divide_numbers,
-            "Dividend.",
-            "Divisor; must not be zero.",
-        ),
+        ("add_numbers", "Add two numbers and return their sum.", add_numbers,
+         "First number.", "Second number."),
+        ("subtract_numbers", "Subtract the second number from the first.",
+         subtract_numbers, "Number to subtract from.", "Number to subtract."),
+        ("multiply_numbers", "Multiply two numbers and return their product.",
+         multiply_numbers, "First factor.", "Second factor."),
+        ("divide_numbers", "Divide the first number by the second. Division by zero is rejected.",
+         divide_numbers, "Dividend.", "Divisor; must not be zero."),
     ]
 
     for name, description, handler, desc_a, desc_b in arithmetic_tools:
         registry.register(
-            Tool(
-                name=name,
-                description=description,
-                parameters=_number_schema(desc_a, desc_b),
-                handler=handler,
-            )
+            Tool(name, description, _number_schema(desc_a, desc_b), handler)
         )
 
     registry.register(
         Tool(
-            name="get_utc_time",
-            description="Get the current UTC date and time.",
-            parameters={
+            "get_utc_time",
+            "Get the current UTC date and time.",
+            {
                 "type": "object",
                 "properties": {},
                 "required": [],
                 "additionalProperties": False,
             },
-            handler=get_utc_time,
+            get_utc_time,
         )
     )
+
+    if memory_store is not None:
+        registry.register(
+            Tool(
+                "remember_information",
+                "Save information only when the user explicitly asks you to remember or save it. Never save secrets, passwords, API keys, or credentials.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "content": {"type": "string", "description": "The non-secret information the user explicitly asked to remember."},
+                        "tags": {"type": "string", "description": "Optional short comma-separated labels; use an empty string when none are needed."},
+                    },
+                    "required": ["content", "tags"],
+                    "additionalProperties": False,
+                },
+                lambda content, tags: memory_store.remember(
+                    content, [tag.strip() for tag in tags.split(",") if tag.strip()]
+                ),
+            )
+        )
+        registry.register(
+            Tool(
+                "search_memories",
+                "Search information the user previously asked you to remember.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string", "description": "Words to search for."},
+                        "limit": {"type": "integer", "description": "Maximum results, from 1 to 20."},
+                    },
+                    "required": ["query", "limit"],
+                    "additionalProperties": False,
+                },
+                memory_store.search,
+            )
+        )
+        registry.register(
+            Tool(
+                "update_memory",
+                "Update a saved memory when the user explicitly asks to correct or change it.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "memory_id": {"type": "integer", "description": "ID of the saved memory."},
+                        "content": {"type": "string", "description": "Replacement memory text."},
+                    },
+                    "required": ["memory_id", "content"],
+                    "additionalProperties": False,
+                },
+                memory_store.update,
+            )
+        )
+        registry.register(
+            Tool(
+                "forget_memory",
+                "Delete a saved memory when the user explicitly asks you to forget or delete it.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "memory_id": {"type": "integer", "description": "ID of the saved memory to delete."},
+                    },
+                    "required": ["memory_id"],
+                    "additionalProperties": False,
+                },
+                memory_store.forget,
+            )
+        )
+
     return registry
