@@ -1,0 +1,124 @@
+"""Local SQLite-backed memory store for explicitly requested user memories."""
+import json
+import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+class MemoryStore:
+    """Store and retrieve user-approved memories in a local SQLite database."""
+
+    def __init__(self, database_path: str | Path | None = None) -> None:
+        if database_path is None:
+            configured = os.getenv("TOOL_AGENT_MEMORY_DB")
+            database_path = (
+                Path(configured)
+                if configured
+                else Path(__file__).resolve().parents[2] / ".data" / "memories.sqlite3"
+            )
+        self.database_path = Path(database_path).expanduser().resolve()
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.database_path, timeout=10)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    def _initialize(self) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS memories (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    content TEXT NOT NULL CHECK(length(trim(content)) > 0),
+                    tags TEXT NOT NULL DEFAULT '[]',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_memories_updated_at "
+                "ON memories(updated_at)"
+            )
+
+    @staticmethod
+    def _now() -> str:
+        return datetime.now(timezone.utc).isoformat()
+
+    @staticmethod
+    def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "id": row["id"],
+            "content": row["content"],
+            "tags": json.loads(row["tags"]),
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def remember(self, content: str, tags: list[str] | None = None) -> dict[str, Any]:
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Memory content must be a non-empty string.")
+        clean_tags = tags or []
+        if not isinstance(clean_tags, list) or any(
+            not isinstance(tag, str) or not tag.strip() for tag in clean_tags
+        ):
+            raise ValueError("Tags must be a list of non-empty strings.")
+        now = self._now()
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "INSERT INTO memories(content, tags, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?)",
+                (content.strip(), json.dumps(clean_tags), now, now),
+            )
+            row = connection.execute(
+                "SELECT * FROM memories WHERE id = ?", (cursor.lastrowid,)
+            ).fetchone()
+        return self._row_to_dict(row)
+
+    def search(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Search query must be a non-empty string.")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
+            raise ValueError("Search limit must be an integer between 1 and 20.")
+        pattern = f"%{query.strip()}%"
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM memories
+                WHERE content LIKE ? COLLATE NOCASE OR tags LIKE ? COLLATE NOCASE
+                ORDER BY updated_at DESC, id DESC
+                LIMIT ?
+                """,
+                (pattern, pattern, limit),
+            ).fetchall()
+        return [self._row_to_dict(row) for row in rows]
+
+    def update(self, memory_id: int, content: str) -> dict[str, Any]:
+        if isinstance(memory_id, bool) or not isinstance(memory_id, int) or memory_id < 1:
+            raise ValueError("Memory ID must be a positive integer.")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Updated memory content must be a non-empty string.")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE memories SET content = ?, updated_at = ? WHERE id = ?",
+                (content.strip(), self._now(), memory_id),
+            )
+            if cursor.rowcount == 0:
+                raise KeyError(f"Memory ID {memory_id} was not found.")
+            row = connection.execute(
+                "SELECT * FROM memories WHERE id = ?", (memory_id,)
+            ).fetchone()
+        return self._row_to_dict(row)
+
+    def forget(self, memory_id: int) -> bool:
+        if isinstance(memory_id, bool) or not isinstance(memory_id, int) or memory_id < 1:
+            raise ValueError("Memory ID must be a positive integer.")
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM memories WHERE id = ?", (memory_id,)
+            )
+        return cursor.rowcount == 1
