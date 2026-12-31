@@ -62,6 +62,8 @@ class Agent:
             raise ValueError("The user message cannot be empty.")
 
         self._messages.append({"role": "user", "content": user_message})
+        # Enforce the history bound before sending this turn to the model.
+        self._trim_history()
 
         for _ in range(self.max_tool_rounds):
             response = self.model.chat(self._messages, self.registry.schemas())
