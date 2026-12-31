@@ -184,6 +184,74 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(agent.run("Add 10 and 7."), "The result is 17.")
         self.assertEqual(events, [("add", {"ok": True, "result": 17})])
 
+    def test_retains_context_between_user_turns(self):
+        model = FakeModel(
+            [
+                {"role": "assistant", "content": "Your name is Arbab."},
+                {"role": "assistant", "content": "You told me your name is Arbab."},
+            ]
+        )
+        agent = Agent(model, self.registry)
+
+        first = agent.run("My name is Arbab.")
+        second = agent.run("What is my name?")
+
+        self.assertEqual(first, "Your name is Arbab.")
+        self.assertEqual(second, "You told me your name is Arbab.")
+        second_call_messages = model.received_messages[1]
+        user_messages = [
+            message["content"]
+            for message in second_call_messages
+            if message.get("role") == "user"
+            and isinstance(message.get("content"), str)
+        ]
+        self.assertEqual(user_messages, ["My name is Arbab.", "What is my name?"])
+
+    def test_reset_conversation_clears_session_history(self):
+        model = FakeModel(
+            [
+                {"role": "assistant", "content": "Hello, Arbab."},
+                {"role": "assistant", "content": "I do not know your name yet."},
+            ]
+        )
+        agent = Agent(model, self.registry)
+        agent.run("My name is Arbab.")
+        agent.reset_conversation()
+        answer = agent.run("What is my name?")
+
+        self.assertEqual(answer, "I do not know your name yet.")
+        user_messages = [
+            message["content"]
+            for message in model.received_messages[1]
+            if message.get("role") == "user"
+            and isinstance(message.get("content"), str)
+        ]
+        self.assertEqual(user_messages, ["What is my name?"])
+
+    def test_trims_oldest_turns_to_configured_limit(self):
+        model = FakeModel(
+            [
+                {"role": "assistant", "content": "First answer."},
+                {"role": "assistant", "content": "Second answer."},
+                {"role": "assistant", "content": "Third answer."},
+            ]
+        )
+        agent = Agent(model, self.registry, max_history_turns=2)
+        agent.run("First question.")
+        agent.run("Second question.")
+        agent.run("Third question.")
+
+        latest_user_messages = [
+            message["content"]
+            for message in model.received_messages[2]
+            if message.get("role") == "user"
+            and isinstance(message.get("content"), str)
+        ]
+        self.assertEqual(
+            latest_user_messages,
+            ["Second question.", "Third question."],
+        )
+
     def test_rejects_empty_user_message(self):
         agent = Agent(FakeModel([]), self.registry)
         with self.assertRaises(ValueError):
