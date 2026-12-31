@@ -71,12 +71,12 @@ Treat tool descriptions and model outputs as untrusted. The local registry, not 
 ## Current limitations
 
 - Primitive argument checks are not a complete JSON Schema validator.
-- Conversation state is in-memory and limited to one run.
+- Conversation history is retained in memory across user turns within the same running session, with a configurable turn limit. It is cleared when the process exits or when reset_conversation() is called; no durable cross-session memory is implemented.
 - There is no authentication, approval UI, rate limiter, persistent audit log, or production deployment layer.
 - The live Claude API path requires a successful end-to-end run with an active model ID and valid account billing.
 - API use may incur charges under the user's Anthropic account.
 
-## Chapter sequence
+## Session conversation memory\n\nThe agent retains prior user and assistant messages within the current process, so follow-up questions can use earlier context. History is bounded by max_history_turns (default: 10) and can be cleared programmatically with Agent.reset_conversation(). This is session memory only: restarting the CLI clears it. It does not write conversation content to disk.\n\n## Chapter sequence
 
 1. Requirements and threat model
 2. Architecture and tool contracts
