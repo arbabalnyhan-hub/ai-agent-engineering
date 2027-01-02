@@ -1,6 +1,6 @@
 # Project 01 — Tool-Calling AI Agent
 
-**Development status:** The local automated test suite has passed 29 tests and 3 subtests, as reported from the developer workstation. The latest corrected CI run should be checked before merging. Live API use has been demonstrated locally; production readiness has not been established.
+**Development status:** The local automated test suite has passed 40 tests and 7 subtests, as reported from the developer workstation. GitHub Actions verification for the latest memory-idempotency change is pending. Live API use has been demonstrated locally; production readiness has not been established.
 
 ## Objective
 
