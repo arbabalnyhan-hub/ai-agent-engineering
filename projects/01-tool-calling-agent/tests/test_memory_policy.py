@@ -53,6 +53,31 @@ class MemoryPolicyTests(unittest.TestCase):
         )
         self.assertFalse(allowed)
 
+    def test_blocks_negated_save_intent(self):
+        allowed, _ = authorize_memory_tool(
+            "remember_information",
+            "Do not remember this temporary code.",
+            {"content": "Temporary code: ORBIT-7391."},
+        )
+        self.assertFalse(allowed)
+
+    def test_blocks_update_when_target_id_does_not_match(self):
+        allowed, reason = authorize_memory_tool(
+            "update_memory",
+            "Please update memory 3 with the corrected name.",
+            {"memory_id": 4, "content": "Corrected name."},
+        )
+        self.assertFalse(allowed)
+        self.assertIn("same memory ID", reason)
+
+    def test_blocks_delete_when_target_id_is_not_explicit(self):
+        allowed, _ = authorize_memory_tool(
+            "forget_memory",
+            "Please delete the outdated project memory.",
+            {"memory_id": 3},
+        )
+        self.assertFalse(allowed)
+
     def test_allows_read_only_memory_search(self):
         allowed, _ = authorize_memory_tool(
             "search_memories", "What do you remember about my project?", {"query": "project", "limit": 5}
