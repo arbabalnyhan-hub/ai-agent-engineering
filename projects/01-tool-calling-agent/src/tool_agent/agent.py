@@ -2,6 +2,7 @@
 import json
 from typing import Any, Callable, Protocol
 
+from .memory_policy import authorize_memory_tool
 from .registry import ToolError, ToolRegistry
 
 
@@ -84,6 +85,17 @@ class Agent:
                 name = function.get("name", "")
                 arguments = function.get("arguments", {})
                 try:
+                    if name in {
+                        "remember_information",
+                        "update_memory",
+                        "forget_memory",
+                        "search_memories",
+                    }:
+                        allowed, reason = authorize_memory_tool(
+                            name, user_message, arguments
+                        )
+                        if not allowed:
+                            raise ToolError(reason)
                     result = self.registry.execute(name, arguments)
                     payload = {"ok": True, "result": result}
                 except ToolError as exc:
