@@ -113,9 +113,9 @@ class MemoryAgentPolicyTests(unittest.TestCase):
 
         agent.run(f"Please update memory {saved['id']} with the new project name.")
 
-        self.assertEqual(self.store.search("Updated project name."), [
-            self.store.search("Updated project name.")[0]
-        ])
+        updated = self.store.search("Updated project name.")
+        self.assertEqual(len(updated), 1)
+        self.assertEqual(updated[0]["content"], "Updated project name.")
         self.assertEqual(approvals[0][0], "update_memory")
 
     def test_agent_requires_approval_before_deleting_memory(self):
