@@ -160,3 +160,72 @@ class MemoryStore:
             )
             deleted = cursor.rowcount == 1
         return deleted
+
+    def backup(self, destination: str | Path) -> Path:
+        """Create a consistent SQLite backup at destination."""
+        target = Path(destination).expanduser().resolve()
+        if target == self.database_path:
+            raise ValueError("Backup destination must differ from the live database.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+
+        source_uri = f"file:{self.database_path.as_posix()}?mode=ro"
+        source = sqlite3.connect(source_uri, uri=True, timeout=10)
+        backup_connection = sqlite3.connect(target, timeout=10)
+        try:
+            source.backup(backup_connection)
+            result = backup_connection.execute("PRAGMA integrity_check").fetchone()
+            if result is None or result[0] != "ok":
+                raise sqlite3.DatabaseError("Created backup failed SQLite integrity_check.")
+        except Exception:
+            backup_connection.close()
+            source.close()
+            if target.exists():
+                target.unlink()
+            raise
+        else:
+            backup_connection.close()
+            source.close()
+        return target
+
+    def restore(self, backup_path: str | Path) -> Path:
+        """Validate a backup and atomically replace the live database."""
+        source_path = Path(backup_path).expanduser().resolve()
+        if source_path == self.database_path:
+            raise ValueError("Restore source must differ from the live database.")
+        if not source_path.is_file():
+            raise FileNotFoundError(f"Backup file was not found: {source_path}")
+
+        staging_path = self.database_path.with_name(
+            f".{self.database_path.name}.restore-staging"
+        )
+        if staging_path.exists():
+            staging_path.unlink()
+
+        source = sqlite3.connect(f"file:{source_path.as_posix()}?mode=ro", uri=True)
+        staging = sqlite3.connect(staging_path)
+        try:
+            integrity = source.execute("PRAGMA integrity_check").fetchone()
+            if integrity is None or integrity[0] != "ok":
+                raise sqlite3.DatabaseError("Backup failed SQLite integrity_check.")
+            columns = {
+                row[1] for row in source.execute("PRAGMA table_info(memories)").fetchall()
+            }
+            required = {"id", "content", "tags", "created_at", "updated_at"}
+            if not required.issubset(columns):
+                raise sqlite3.DatabaseError("Backup does not contain a compatible memories table.")
+            source.backup(staging)
+            staged_integrity = staging.execute("PRAGMA integrity_check").fetchone()
+            if staged_integrity is None or staged_integrity[0] != "ok":
+                raise sqlite3.DatabaseError("Restored staging database failed integrity_check.")
+        except Exception:
+            source.close()
+            staging.close()
+            if staging_path.exists():
+                staging_path.unlink()
+            raise
+        else:
+            source.close()
+            staging.close()
+
+        os.replace(staging_path, self.database_path)
+        return self.database_path
