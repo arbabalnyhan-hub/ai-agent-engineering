@@ -62,11 +62,41 @@ class MemoryAgentPolicyTests(unittest.TestCase):
             "remember_information",
             {"content": "Project code is ORBIT-7391.", "tags": "project"},
         )
-        agent = Agent(model, build_registry(self.store))
+        agent = Agent(
+            model,
+            build_registry(self.store),
+            approve_memory_operation=lambda name, args: True,
+        )
 
         agent.run("Please remember that my project code is ORBIT-7391.")
 
         self.assertEqual(len(self.store.search("ORBIT-7391")), 1)
+
+    def test_agent_blocks_explicit_save_when_user_rejects_approval(self):
+        model = FakeModel(
+            "remember_information",
+            {"content": "Project code is ORBIT-7391.", "tags": "project"},
+        )
+        agent = Agent(
+            model,
+            build_registry(self.store),
+            approve_memory_operation=lambda name, args: False,
+        )
+
+        agent.run("Please remember that my project code is ORBIT-7391.")
+
+        self.assertEqual(self.store.search("ORBIT-7391"), [])
+
+    def test_agent_blocks_memory_write_when_approval_handler_missing(self):
+        model = FakeModel(
+            "remember_information",
+            {"content": "Project code is ORBIT-7391.", "tags": "project"},
+        )
+        agent = Agent(model, build_registry(self.store))
+
+        agent.run("Please remember that my project code is ORBIT-7391.")
+
+        self.assertEqual(self.store.search("ORBIT-7391"), [])
 
     def test_agent_blocks_credential_save_even_with_explicit_request(self):
         model = FakeModel(
