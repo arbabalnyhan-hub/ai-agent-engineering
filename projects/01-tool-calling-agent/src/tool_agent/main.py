@@ -24,7 +24,7 @@ def approve_memory_operation(name: str, arguments: dict) -> bool:
     if label is None:
         return False
 
-    print("\\n[MEMORY APPROVAL REQUIRED]")
+    print("\n[MEMORY APPROVAL REQUIRED]")
     print(f"Operation: {label}")
     if name == "remember_information":
         print(f"Content to save: {arguments.get('content', '')}")
@@ -38,7 +38,7 @@ def approve_memory_operation(name: str, arguments: dict) -> bool:
     try:
         answer = input("Approve this exact operation? Type YES to approve: ").strip()
     except (KeyboardInterrupt, EOFError):
-        print("\\nApproval cancelled.")
+        print("\nApproval cancelled.")
         return False
     return answer == "YES"
 
