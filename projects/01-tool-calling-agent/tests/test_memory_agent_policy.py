@@ -98,6 +98,44 @@ class MemoryAgentPolicyTests(unittest.TestCase):
 
         self.assertEqual(self.store.search("ORBIT-7391"), [])
 
+    def test_agent_requires_approval_before_updating_memory(self):
+        saved = self.store.remember("Original project name.", ["project"])
+        model = FakeModel(
+            "update_memory",
+            {"memory_id": saved["id"], "content": "Updated project name."},
+        )
+        approvals = []
+        agent = Agent(
+            model,
+            build_registry(self.store),
+            approve_memory_operation=lambda name, args: approvals.append((name, args)) or True,
+        )
+
+        agent.run(f"Please update memory {saved['id']} with the new project name.")
+
+        self.assertEqual(self.store.search("Updated project name."), [
+            self.store.search("Updated project name.")[0]
+        ])
+        self.assertEqual(approvals[0][0], "update_memory")
+
+    def test_agent_requires_approval_before_deleting_memory(self):
+        saved = self.store.remember("Temporary project note.", ["project"])
+        model = FakeModel(
+            "forget_memory",
+            {"memory_id": saved["id"]},
+        )
+        approvals = []
+        agent = Agent(
+            model,
+            build_registry(self.store),
+            approve_memory_operation=lambda name, args: approvals.append((name, args)) or True,
+        )
+
+        agent.run(f"Please forget memory {saved['id']}.")
+
+        self.assertEqual(self.store.search("Temporary project note."), [])
+        self.assertEqual(approvals[0][0], "forget_memory")
+
     def test_agent_blocks_credential_save_even_with_explicit_request(self):
         model = FakeModel(
             "remember_information",
