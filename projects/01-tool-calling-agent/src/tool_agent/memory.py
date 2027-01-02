@@ -69,21 +69,51 @@ class MemoryStore:
     def remember(self, content: str, tags: list[str] | None = None) -> dict[str, Any]:
         if not isinstance(content, str) or not content.strip():
             raise ValueError("Memory content must be a non-empty string.")
-        clean_tags = tags or []
+        clean_tags = [] if tags is None else tags
         if not isinstance(clean_tags, list) or any(
             not isinstance(tag, str) or not tag.strip() for tag in clean_tags
         ):
             raise ValueError("Tags must be a list of non-empty strings.")
+
+        normalized_content = content.strip()
         now = self._now()
         with self._connection() as connection:
-            cursor = connection.execute(
-                "INSERT INTO memories(content, tags, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?)",
-                (content.strip(), json.dumps(clean_tags), now, now),
-            )
-            row = connection.execute(
-                "SELECT * FROM memories WHERE id = ?", (cursor.lastrowid,)
+            # Serialize the lookup-and-write operation so concurrent calls from
+            # this local SQLite database cannot create the same memory twice.
+            connection.execute("BEGIN IMMEDIATE")
+            existing = connection.execute(
+                "SELECT * FROM memories WHERE content = ? COLLATE NOCASE "
+                "ORDER BY id ASC LIMIT 1",
+                (normalized_content,),
             ).fetchone()
+
+            if existing is not None:
+                existing_tags = json.loads(existing["tags"])
+                merged_tags = list(existing_tags)
+                seen_tags = {tag.casefold() for tag in merged_tags}
+                for tag in clean_tags:
+                    tag = tag.strip()
+                    if tag.casefold() not in seen_tags:
+                        merged_tags.append(tag)
+                        seen_tags.add(tag.casefold())
+
+                if merged_tags != existing_tags:
+                    connection.execute(
+                        "UPDATE memories SET tags = ?, updated_at = ? WHERE id = ?",
+                        (json.dumps(merged_tags), now, existing["id"]),
+                    )
+                row = connection.execute(
+                    "SELECT * FROM memories WHERE id = ?", (existing["id"],)
+                ).fetchone()
+            else:
+                cursor = connection.execute(
+                    "INSERT INTO memories(content, tags, created_at, updated_at) "
+                    "VALUES (?, ?, ?, ?)",
+                    (normalized_content, json.dumps(clean_tags), now, now),
+                )
+                row = connection.execute(
+                    "SELECT * FROM memories WHERE id = ?", (cursor.lastrowid,)
+                ).fetchone()
         return self._row_to_dict(row)
 
     def search(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
