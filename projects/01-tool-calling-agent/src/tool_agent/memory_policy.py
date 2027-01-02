@@ -48,8 +48,8 @@ def authorize_memory_tool(tool_name: str, user_message: str, arguments: dict) ->
         return True, "Tool is not a persistent-memory write operation."
 
     negated_intent = re.search(
-        r"\\b(?:do not|don't|never|not)\\s+(?:please\\s+)?"
-        r"(?:remember|save|store|update|change|correct|edit|replace|forget|delete|remove|erase)\\b",
+        r"\b(?:do not|don't|never|not)\s+(?:please\s+)?"
+        r"(?:remember|save|store|update|change|correct|edit|replace|forget|delete|remove|erase)\b",
         user_message,
         re.IGNORECASE,
     )
@@ -62,7 +62,7 @@ def authorize_memory_tool(tool_name: str, user_message: str, arguments: dict) ->
     if tool_name in {"update_memory", "forget_memory"}:
         memory_id = arguments.get("memory_id")
         explicit_id = re.search(
-            r"\\bmemory\\s*(?:id\\s*)?#?\\s*(\\d+)\\b",
+            r"\bmemory\s*(?:id\s*)?#?\s*(\d+)\b",
             user_message,
             re.IGNORECASE,
         )
