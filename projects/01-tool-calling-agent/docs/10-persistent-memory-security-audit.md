@@ -123,8 +123,10 @@ The demonstration saved a marker record, created a backup, modified the live tem
 4. **Read access is permissive.** Memory search does not require a separate approval check.
 5. **CLI approval is local and interactive.** It is not identity verification, a second factor, or a hardened consent interface. It assumes the user can trust the local terminal session.
 6. **No persistent security audit log exists.** The implementation does not provide a tamper-resistant record of authorization decisions.
-7. **SQLite is not encrypted.** Local database access is governed by the host operating system and file permissions. Sensitive information should not be stored.
-8. **The control protects the current application path.** Direct database edits or other code paths that bypass the agent are outside this gate.
+7. **SQLite and backups are not encrypted.** Local database and backup access is governed by host operating-system permissions. Sensitive information should not be stored.
+8. **Backup destination security is caller-managed.** The backup API accepts a caller-selected path; the application does not enforce a protected backup directory, restrictive permissions, retention policy, or off-device copy. A backup may therefore expose the same plaintext data as the live database.
+9. **Restore coordination is limited.** Restore stages and integrity-checks the replacement before `os.replace`, but it does not coordinate with another running process or provide a pre-restore snapshot of the current database. Restore should be performed while the agent is stopped, and the operator should preserve a separate backup before recovery.
+10. **The control protects the current application path.** Direct database edits or other code paths that bypass the agent are outside this gate.
 
 ## 8. Recommended follow-up work
 
@@ -133,10 +135,12 @@ The demonstration saved a marker record, created a backup, modified the live tem
 - Consider stronger confirmation UX for update and delete, such as displaying the existing record before approval.
 - Expand tests with adversarial paraphrases, negation variants, multilingual requests, and prompt-injection-like tool proposals.
 - Add structured security-event logging that excludes memory contents and secrets.
-- Evaluate encryption and backup/restore controls before handling sensitive user data.
+- Add protected backup-path defaults, restrictive file permissions, retention guidance, and an off-device backup strategy before relying on backups operationally.
+- Add a restore preflight/coordination mechanism and preserve the current database before replacing it.
+- Evaluate encryption at rest before handling sensitive user data.
 
 ## 9. Audit conclusion
 
 The project now has two application-level controls before persistent-memory mutations: a heuristic current-turn intent/content policy and a separate application approval callback. Local automated tests and manual CLI scenarios demonstrate approved and rejected save, update, and delete operations. The update-rejection scenario was additionally checked against the SQLite record, which retained the previously approved content. Backup and restore were also tested with a temporary database; the backup recovered the original record and excluded a change made after the backup.
 
-This is a **baseline local safety control**, not a complete security system and not a production-readiness certification. The residual risks in this report remain open engineering work.
+This audit phase is documented and the local verification steps recorded. It is **not a security sign-off**: the residual risks above remain open engineering work, and the latest GitHub Actions run for the audit-documentation commit could not be confirmed (the workflow lookup returned no runs). The implementation must not be described as production-secure or as safe for storing credentials.
