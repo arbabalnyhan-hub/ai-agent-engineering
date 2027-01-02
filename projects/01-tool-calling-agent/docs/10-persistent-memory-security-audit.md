@@ -16,7 +16,7 @@ The agent now applies two controls before a persistent-memory mutation:
 
 Read-only memory search remains allowed without this mutation approval.
 
-The latest local full-suite screenshot reported **60 passed, 7 subtests passed**. Manual CLI evidence also covers save, update, and delete approval and rejection. These are local results, not a claim of a successful CI run for this report update.
+The latest local full-suite screenshot reported **65 passed, 7 subtests passed**. Manual CLI evidence also covers save, update, and delete approval and rejection. These are local results, not a claim of a successful CI run for this report update.
 
 ## 2. Scope and assets
 
@@ -80,7 +80,7 @@ The policy and agent integration tests cover explicit and absent intent, negated
 
 The latest local full-suite screenshot reported:
 
-- **60 passed**
+- **65 passed**
 - **7 subtests passed**
 
 The focused agent approval tests reported **3 passed** in a separate targeted run.
@@ -101,6 +101,19 @@ The following scenarios were demonstrated in the running CLI:
 For the update-rejection scenario, the user then ran a direct SQLite query for memory ID 4 using the command documented in the chat. The user confirmed the returned record still contained the approved `UPDATED` content, not the rejected `REJECTED-TEST` replacement. This confirms that the rejected update did not overwrite the stored record.
 
 The manual scenarios are evidence from this local workstation and database. They are not substitutes for automated tests or CI.
+
+### Backup and restore verification
+
+The backup/restore implementation was added to `MemoryStore` and covered by five automated tests. A separate manual demonstration was run against a temporary database created inside Python's temporary-directory context; it did not target the user's live persistent-memory database.
+
+The user-provided terminal screenshot showed all four expected success messages:
+
+- `BACKUP: SUCCESS`
+- `RESTORE: SUCCESS`
+- `ORIGINAL DATA: RECOVERED`
+- `MODIFIED DATA: NOT PRESENT`
+
+The demonstration saved a marker record, created a backup, modified the live temporary database, restored the backup, and asserted that the original marker returned while the post-backup modification was absent. This is local manual evidence; GitHub Actions status for these commits remains unverified.
 
 ## 7. Residual risks and limitations
 
@@ -124,6 +137,6 @@ The manual scenarios are evidence from this local workstation and database. They
 
 ## 9. Audit conclusion
 
-The project now has two application-level controls before persistent-memory mutations: a heuristic current-turn intent/content policy and a separate application approval callback. Local automated tests and manual CLI scenarios demonstrate approved and rejected save, update, and delete operations. The update-rejection scenario was additionally checked against the SQLite record, which retained the previously approved content.
+The project now has two application-level controls before persistent-memory mutations: a heuristic current-turn intent/content policy and a separate application approval callback. Local automated tests and manual CLI scenarios demonstrate approved and rejected save, update, and delete operations. The update-rejection scenario was additionally checked against the SQLite record, which retained the previously approved content. Backup and restore were also tested with a temporary database; the backup recovered the original record and excluded a change made after the backup.
 
 This is a **baseline local safety control**, not a complete security system and not a production-readiness certification. The residual risks in this report remain open engineering work.
