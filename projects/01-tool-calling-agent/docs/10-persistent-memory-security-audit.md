@@ -3,7 +3,7 @@
 **Project:** Project 01 — Tool-Calling AI Agent  
 **Audit scope:** Persistent-memory tool authorization and credential-pattern screening  
 **Implementation:** `src/tool_agent/memory_policy.py`, enforced by `src/tool_agent/agent.py`  
-**Status:** Local automated verification completed; CI verification of this audit commit is pending.
+**Status:** Local automated and manual CLI verification completed for the documented scenarios; CI verification of the latest audit update is pending.
 
 ## 1. Executive summary
 
