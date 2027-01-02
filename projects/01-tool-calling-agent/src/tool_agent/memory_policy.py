@@ -47,11 +47,30 @@ def authorize_memory_tool(tool_name: str, user_message: str, arguments: dict) ->
     if patterns is None:
         return True, "Tool is not a persistent-memory write operation."
 
-    if not any(pattern.search(user_message) for pattern in patterns):
+    negated_intent = re.search(
+        r"\\b(?:do not|don't|never|not)\\s+(?:please\\s+)?"
+        r"(?:remember|save|store|update|change|correct|edit|replace|forget|delete|remove|erase)\\b",
+        user_message,
+        re.IGNORECASE,
+    )
+    if negated_intent or not any(pattern.search(user_message) for pattern in patterns):
         return False, (
             f"Blocked {tool_name}: the current user message does not contain "
             "an explicit request for this memory operation."
         )
+
+    if tool_name in {"update_memory", "forget_memory"}:
+        memory_id = arguments.get("memory_id")
+        explicit_id = re.search(
+            r"\\bmemory\\s*(?:id\\s*)?#?\\s*(\\d+)\\b",
+            user_message,
+            re.IGNORECASE,
+        )
+        if not explicit_id or not isinstance(memory_id, int) or int(explicit_id.group(1)) != memory_id:
+            return False, (
+                f"Blocked {tool_name}: the user must explicitly identify the "
+                "same memory ID being changed or deleted."
+            )
 
     content = arguments.get("content", "")
     if tool_name in {"remember_information", "update_memory"}:
