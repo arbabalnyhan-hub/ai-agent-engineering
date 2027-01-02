@@ -21,6 +21,7 @@ class Agent:
         max_tool_rounds: int = 4,
         on_tool_result: Callable[[str, dict[str, Any]], None] | None = None,
         max_history_turns: int = 10,
+        approve_memory_operation: Callable[[str, dict[str, Any]], bool] | None = None,
     ) -> None:
         if max_tool_rounds < 1:
             raise ValueError("max_tool_rounds must be at least 1.")
@@ -31,6 +32,7 @@ class Agent:
         self.max_tool_rounds = max_tool_rounds
         self.on_tool_result = on_tool_result
         self.max_history_turns = max_history_turns
+        self.approve_memory_operation = approve_memory_operation
         self._messages: list[dict[str, Any]] = [
             {
                 "role": "system",
@@ -96,6 +98,23 @@ class Agent:
                         )
                         if not allowed:
                             raise ToolError(reason)
+                        if name in {
+                            "remember_information",
+                            "update_memory",
+                            "forget_memory",
+                        }:
+                            if self.approve_memory_operation is None:
+                                raise ToolError(
+                                    "Blocked memory write: no approval handler is configured."
+                                )
+                            try:
+                                approved = self.approve_memory_operation(name, arguments)
+                            except Exception:
+                                approved = False
+                            if approved is not True:
+                                raise ToolError(
+                                    "Blocked memory write: the user did not approve this operation."
+                                )
                     result = self.registry.execute(name, arguments)
                     payload = {"ok": True, "result": result}
                 except ToolError as exc:
