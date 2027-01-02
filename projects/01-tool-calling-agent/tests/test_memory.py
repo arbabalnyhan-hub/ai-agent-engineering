@@ -20,6 +20,26 @@ class MemoryStoreTests(unittest.TestCase):
         self.assertEqual(results[0]["id"], saved["id"])
         self.assertEqual(results[0]["tags"], ["preference"])
 
+    def test_duplicate_memory_save_returns_existing_record(self):
+        first = self.store.remember("ORBIT-7391", ["project"])
+        second = self.store.remember("  orbit-7391  ", ["reference"])
+
+        self.assertEqual(second["id"], first["id"])
+        self.assertEqual(second["content"], "ORBIT-7391")
+        self.assertEqual(second["tags"], ["project", "reference"])
+        self.assertEqual(len(self.store.search("ORBIT-7391", limit=20)), 1)
+
+    def test_duplicate_tags_are_not_added_twice(self):
+        first = self.store.remember("Unique memory.", ["Project"])
+        second = self.store.remember("Unique memory.", ["project", "Important"])
+
+        self.assertEqual(second["id"], first["id"])
+        self.assertEqual(second["tags"], ["Project", "Important"])
+
+    def test_rejects_non_list_tags(self):
+        with self.assertRaises(ValueError):
+            self.store.remember("Valid content.", "")
+
     def test_memory_survives_store_reinitialization(self):
         self.store.remember("Project uses Python and SQLite.")
         reopened = MemoryStore(self.database)
