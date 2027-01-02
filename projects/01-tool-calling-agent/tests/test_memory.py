@@ -76,5 +76,52 @@ class MemoryStoreTests(unittest.TestCase):
             self.store.update(999, "No such record.")
 
 
+    def test_backup_preserves_memories_and_is_independent(self):
+        saved = self.store.remember("Backup validation record.", ["audit"])
+        backup = Path(self.temp_dir.name) / "memory-backup.sqlite3"
+
+        created = self.store.backup(backup)
+        self.store.forget(saved["id"])
+
+        restored_copy = MemoryStore(backup)
+        results = restored_copy.search("Backup validation")
+        self.assertEqual(created, backup.resolve())
+        self.assertEqual(results[0]["content"], "Backup validation record.")
+
+    def test_restore_recovers_backup_after_live_database_changes(self):
+        saved = self.store.remember("Original approved record.", ["audit"])
+        backup = Path(self.temp_dir.name) / "memory-backup.sqlite3"
+        self.store.backup(backup)
+        self.store.update(saved["id"], "Changed live record.")
+        self.store.remember("New live-only record.")
+
+        self.store.restore(backup)
+
+        self.assertEqual(
+            self.store.search("Original approved")[0]["content"],
+            "Original approved record.",
+        )
+        self.assertEqual(self.store.search("Changed live"), [])
+        self.assertEqual(self.store.search("live-only"), [])
+
+    def test_restore_rejects_invalid_backup_without_changing_live_database(self):
+        saved = self.store.remember("Keep this live record.")
+        invalid_backup = Path(self.temp_dir.name) / "invalid.sqlite3"
+        invalid_backup.write_bytes(b"not a sqlite database")
+
+        with self.assertRaises(Exception):
+            self.store.restore(invalid_backup)
+
+        self.assertEqual(self.store.search("Keep this live record")[0]["id"], saved["id"])
+
+    def test_backup_rejects_live_database_as_destination(self):
+        with self.assertRaises(ValueError):
+            self.store.backup(self.database)
+
+    def test_restore_rejects_missing_backup(self):
+        with self.assertRaises(FileNotFoundError):
+            self.store.restore(Path(self.temp_dir.name) / "missing.sqlite3")
+
+
 if __name__ == "__main__":
     unittest.main()
