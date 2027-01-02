@@ -1,6 +1,6 @@
 # Project 01 — Tool-Calling AI Agent
 
-**Development status:** The local automated test suite has passed 40 tests and 7 subtests, as reported from the developer workstation. GitHub Actions verification for the latest memory-idempotency change is pending. Live API use has been demonstrated locally; production readiness has not been established.
+**Development status:** The local automated test suite has passed 56 tests and 7 subtests, as reported from the developer workstation. The focused persistent-memory agent integration suite has passed 3 tests locally. CI verification for the security-audit documentation commit must be checked separately. Live API use has been demonstrated locally; production readiness has not been established.
 
 ## Objective
 
@@ -86,6 +86,10 @@ A local SQLite-backed memory store is now integrated into the CLI. The agent has
 The database defaults to `.data/memories.sqlite3` inside this project directory. Set `TOOL_AGENT_MEMORY_DB` to choose another location. The `.data/` directory and SQLite database files are ignored by Git and should not be committed.
 
 This is local persistence, not encrypted storage. Do not save passwords, API keys, access tokens, or other credentials. The agent's system instructions require explicit user intent for saving, updating, and deleting memories. Session history and persistent memory are separate features.
+
+## Persistent-memory security audit
+
+The application-level memory authorization gate, its tests, threat model, verification evidence, and residual risks are documented in [`docs/10-persistent-memory-security-audit.md`](docs/10-persistent-memory-security-audit.md). This is a baseline local safety control, not a production security certification.
 
 ## Current limitations
 
